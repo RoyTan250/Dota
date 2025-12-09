@@ -1,0 +1,304 @@
+
+                        <!DOCTYPE html>
+                        <html lang="en">
+                        <head>
+                            <meta charset="UTF-8">
+                            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+							<style>
+								body {
+									background-color: white; /* Ensure the iframe has a white background */
+								}
+
+								
+							</style>
+                        </head>
+                        <body>
+                            <!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>万事屋升级 - 镜头特写版</title>
+    <style>
+        /* --- 基础设置 --- */
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background-color: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        #game-container {
+            width: 375px;
+            height: 667px;
+            background-color: #000;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+        }
+
+        /* --- 场景通用控制 --- */
+        .scene {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: none;
+            flex-direction: column;
+            transition: opacity 0.3s;
+        }
+        
+        .scene.active { display: flex; z-index: 10; }
+        .scene.overlay { display: flex; z-index: 50; background: rgba(0, 0, 0, 0.85); }
+
+        /* --- 场景 1: 外部主界面 (增加镜头动画属性) --- */
+        #scene-exterior {
+            background: url('./images/bg_scene.png') no-repeat center bottom;
+            background-size: cover;
+            z-index: 1;
+            /* 镜头动画关键设置 */
+            transform-origin: 85% 85%; /* 缩放中心设定在右下角(电话亭位置) */
+            transition: transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94); /* 平滑过渡 */
+        }
+
+        /* 镜头拉近状态类 */
+        #scene-exterior.camera-zoom {
+            transform: scale(2.2); /* 放大2.2倍 */
+        }
+
+        /* 状态栏 */
+        .status-bar {
+            position: absolute; top: 15px; left: 15px;
+            background: rgba(0, 0, 0, 0.6); color: #fff;
+            padding: 5px 12px; border-radius: 20px; font-size: 13px;
+            border: 1px solid rgba(255,255,255,0.3); z-index: 10;
+        }
+
+        /* --- 建筑 (右下角) --- */
+        .building {
+            position: absolute;
+            bottom: 60px; right: 20px; 
+            width: 90px; height: 150px;
+            background: url('./images/building_lv1.png') no-repeat center bottom;
+            background-size: contain;
+            transition: transform 0.3s;
+            z-index: 5; /* 确保在背景之上 */
+        }
+        .building.lvl2 {
+            background-image: url('./images/building_lv2.png');
+        }
+
+        /* 按钮图标 */
+        #card-icon {
+            position: absolute; bottom: 20px; left: 20px;
+            width: 50px; height: 35px;
+            background: linear-gradient(135deg, #fff, #ddd);
+            border-radius: 6px; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 20px; border: 1px solid #999; z-index: 20;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        #card-icon.shaking { animation: shake 0.5s infinite; border: 2px solid orange; }
+        @keyframes shake { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-8deg)} 75%{transform:rotate(8deg)} }
+
+        /* --- 场景 2: 角色 --- */
+        .character-body {
+            position: absolute; bottom: -20px; left: 0; width: 100%; height: 85%;
+            background: url('./images/character.png') no-repeat bottom center;
+            background-size: contain;
+        }
+        .interaction-panel {
+            position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+            width: 85%; background: #fff; padding: 20px; border-radius: 16px;
+            text-align: center; box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+        }
+        .btn-repay {
+            background: #ff5722; color: white; border: none;
+            padding: 10px 30px; border-radius: 25px; font-size: 16px; margin-top: 10px;
+        }
+
+        /* --- 场景 3: 漫画 --- */
+        #scene-comic {
+            background: #000; justify-content: center; align-items: center; z-index: 100;
+        }
+        .comic-img { width: 100%; height: auto; max-height: 100%; object-fit: contain; }
+
+        /* --- 烟雾特效 (位置修正) --- */
+        #smoke-overlay {
+            position: absolute;
+            /* 修改定位：覆盖在右下角电话亭区域 */
+            bottom: 40px; 
+            right: 0px; 
+            width: 140px; 
+            height: 180px;
+            
+            display: none; /* JS 控制 */
+            justify-content: center; align-items: center; 
+            z-index: 40; /* 必须高于 building (z-index: 5) */
+            overflow: visible; /* 允许烟雾稍微飘出去一点 */
+        }
+        
+        .smoke-puff {
+            position: absolute;
+            background: #ddd; border-radius: 50%; filter: blur(15px); opacity: 0;
+        }
+        @keyframes smokePop {
+            0% { transform: scale(0.2) translate(0, 0); opacity: 0.8; }
+            100% { transform: scale(2.5) translate(var(--tx), var(--ty)); opacity: 0; }
+        }
+
+        /* --- 升级横幅 --- */
+        #level-up-toast {
+            position: absolute; top: 30%; left: 50%; transform: translateX(-50%) scale(0);
+            width: 260px; height: 90px;
+            background: url('./images/toast_levelup.png') no-repeat center/contain;
+            z-index: 60; 
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #level-up-toast.show { transform: translateX(-50%) scale(1); }
+
+        .debug-bar { position: fixed; bottom: 5px; left: 5px; z-index: 999; opacity: 0.5; }
+        .debug-bar button { font-size: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- 场景1: 外部 -->
+        <div id="scene-exterior" class="scene active">
+            <div class="status-bar">💰 <span id="gold-val">6000</span></div>
+            
+            <div id="building" class="building"></div>
+            <div id="card-icon">💳</div>
+            
+            <!-- 烟雾层 (现已定位到右下角) -->
+            <div id="smoke-overlay">
+                <div class="smoke-puff" style="width:80px; height:80px; --tx:0px; --ty:-30px; animation: smokePop 1.2s ease-out forwards;"></div>
+                <div class="smoke-puff" style="width:100px; height:100px; --tx:30px; --ty:-50px; animation: smokePop 1.1s 0.1s ease-out forwards;"></div>
+                <div class="smoke-puff" style="width:90px; height:90px; --tx:-20px; --ty:20px; animation: smokePop 1.3s 0.2s ease-out forwards;"></div>
+            </div>
+
+            <div id="level-up-toast"></div>
+        </div>
+
+        <!-- 场景2: 角色 -->
+        <div id="scene-character" class="scene">
+            <div class="character-body"></div>
+            <div class="interaction-panel">
+                <button style="position:absolute;top:10px;right:10px;border:none;background:none;font-size:20px;" onclick="closeCharacter()">×</button>
+                <h3>解锁电话亭</h3>
+                <p style="color:#666;font-size:14px">需支付: 5000金币</p>
+                <button class="btn-repay" onclick="payAndUpgrade()">确认支付</button>
+            </div>
+        </div>
+
+        <!-- 场景3: 漫画 -->
+        <div id="scene-comic" class="scene">
+            <img src="./images/comic_full.png" class="comic-img" alt="漫画">
+        </div>
+    </div>
+
+    <div class="debug-bar">
+        <button onclick="reset()">重置</button>
+    </div>
+
+    <script>
+        let level = 1;
+        let gold = 6000;
+        const els = {
+            exterior: document.getElementById('scene-exterior'),
+            character: document.getElementById('scene-character'),
+            comic: document.getElementById('scene-comic'),
+            building: document.getElementById('building'),
+            cardIcon: document.getElementById('card-icon'),
+            toast: document.getElementById('level-up-toast'),
+            smoke: document.getElementById('smoke-overlay'),
+            gold: document.getElementById('gold-val')
+        };
+
+        function updateView() {
+            els.gold.innerText = gold;
+            if (level === 2) els.building.classList.add('lvl2'); 
+            else els.building.classList.remove('lvl2');
+            
+            if (level === 1) els.cardIcon.classList.add('shaking');
+            else els.cardIcon.classList.remove('shaking');
+        }
+
+        els.cardIcon.onclick = () => { if (level === 1) els.character.classList.add('overlay'); };
+        window.closeCharacter = () => els.character.classList.remove('overlay');
+
+        window.payAndUpgrade = () => {
+            if (gold >= 5000) {
+                gold -= 5000;
+                updateView();
+                closeCharacter();
+                playComic();
+            } else {
+                alert("金币不足！");
+            }
+        };
+
+        function playComic() {
+            els.comic.classList.add('active');
+            setTimeout(() => {
+                els.comic.classList.remove('active');
+                triggerEffect(); 
+            }, 3000);
+        }
+
+        // 新的特效流程：拉近 -> 烟雾升级 -> 恢复 -> 横幅
+        function triggerEffect() {
+            // 1. 镜头拉近 (Focus)
+            els.exterior.classList.add('camera-zoom');
+
+            // 延迟一点点让镜头动起来后再出烟雾
+            setTimeout(() => {
+                // 2. 显示烟雾
+                els.smoke.style.display = 'flex';
+                
+                // 3. 烟雾遮挡时切换建筑
+                setTimeout(() => {
+                    level = 2;
+                    updateView(); 
+                }, 600);
+
+                // 4. 烟雾即将散去 (1.3s后)
+                setTimeout(() => {
+                    els.smoke.style.display = 'none';
+                    
+                    // 5. 镜头恢复正常 (Reset Camera)
+                    els.exterior.classList.remove('camera-zoom');
+
+                    // 6. 等镜头恢复到位后(transition 0.8s)，再弹横幅
+                    setTimeout(() => {
+                        els.toast.classList.add('show');
+                        setTimeout(() => els.toast.classList.remove('show'), 2000);
+                    }, 800); 
+
+                }, 1400); 
+
+            }, 300); // 稍微等待镜头开始缩放
+        }
+
+        window.reset = () => { 
+            level = 1; gold = 6000; 
+            updateView(); 
+            els.comic.classList.remove('active'); 
+            closeCharacter();
+            els.exterior.classList.remove('camera-zoom'); 
+        };
+        
+        updateView();
+    </script>
+</body>
+</html>
+
+							<script>
+                            	
+							</script>
+                        </body>
+                        </html>
+                    
